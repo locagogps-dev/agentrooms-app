@@ -4,9 +4,12 @@
         <item name="android:windowBackground">#0B0B0F</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
         <item name="colorPrimary">#C9A227</item>
         <item name="colorPrimaryDark">#0B0B0F</item>
         <item name="colorAccent">#C9A227</item>
+            <item name="android:windowFullscreen">true</item>
+        <item name="android:windowTranslucentStatus">true</item>
+        <item name="android:windowTranslucentNavigation">true</item>
     </style>
 </resources>
