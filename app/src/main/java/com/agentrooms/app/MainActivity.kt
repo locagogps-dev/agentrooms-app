@@ -28,6 +28,7 @@ import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.ViewCompat
 
 class MainActivity : AppCompatActivity() {
 
@@ -73,7 +74,27 @@ class MainActivity : AppCompatActivity() {
             progress,
             android.widget.FrameLayout.LayoutParams(-1, (4 * resources.displayMetrics.density).toInt())
         )
+        // Force layout over the whole physical display, cutout included.
+        window.addFlags(
+            android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                android.view.WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR or
+                android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN
+        )
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            window.attributes.layoutInDisplayCutoutMode =
+                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        }
         setContentView(root)
+
+        // Edge-to-edge: no padding for system bars (they are hidden), but
+        // pad the bottom by the keyboard (IME) inset so the composer is
+        // never covered. Without this listener adjustResize does nothing
+        // once decorFitsSystemWindows is false.
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            v.setPadding(0, 0, 0, ime.bottom)
+            insets
+        }
 
         // True full screen: WebView fills the whole display edge-to-edge,
         // system bars hidden (swipe from an edge shows them briefly).
@@ -132,6 +153,10 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView, url: String) {
                 progress.visibility = View.GONE
                 CookieManager.getInstance().flush()
+                view.evaluateJavascript(
+                    "document.documentElement.style.height='100%';" +
+                        "document.body.style.minHeight='100%';", null
+                )
             }
 
             override fun onReceivedError(
@@ -337,6 +362,16 @@ class MainActivity : AppCompatActivity() {
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller.hide(WindowInsetsCompat.Type.systemBars())
+        // Legacy flags too: some OEM skins (MIUI/HyperOS) honour these
+        // more reliably than the insets controller alone.
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
