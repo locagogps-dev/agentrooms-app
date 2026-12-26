@@ -12,6 +12,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: build-apk
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -58,7 +62,11 @@ jobs:
             echo "No changes to publish"
           else
             git commit -m "Publish AgentRooms APK v3 [skip ci]"
-            git push
+            for i in 1 2 3 4 5; do
+              git pull --rebase origin main && git push && break
+              echo "push retry $i"
+              sleep 10
+            done
           fi
 
       - name: Upload APK artifact
