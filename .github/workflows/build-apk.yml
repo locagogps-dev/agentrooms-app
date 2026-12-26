@@ -62,11 +62,17 @@ jobs:
             echo "No changes to publish"
           else
             git commit -m "Publish AgentRooms APK v3 [skip ci]"
+            git checkout -- .
+            pushed=0
             for i in 1 2 3 4 5; do
-              git pull --rebase origin main && git push && break
+              if git pull --rebase origin main && git push; then
+                pushed=1
+                break
+              fi
               echo "push retry $i"
               sleep 10
             done
+            [ "$pushed" = 1 ]
           fi
 
       - name: Upload APK artifact
