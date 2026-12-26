@@ -13,11 +13,11 @@ https://agentrooms.onrender.com
 
 ## التنزيل
 آخر APK:
-https://raw.githubusercontent.com/locagogps-dev/agentrooms-app/main/releases/agentrooms-v1.apk
+https://raw.githubusercontent.com/locagogps-dev/agentrooms-app/main/releases/agentrooms-v3.apk
 
 ## إعادة البناء
 كل push على `main` (أو تشغيل workflow يدويًا من تبويب Actions) يبني الـ APK
-بـ GitHub Actions وينشره في `releases/agentrooms-v1.apk`.
+بـ GitHub Actions وينشره في `releases/agentrooms-v3.apk`.
 
 محليًا (يحتاج JDK 17 وAndroid SDK):
 ```
