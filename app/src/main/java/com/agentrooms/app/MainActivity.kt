@@ -107,9 +107,11 @@ class MainActivity : AppCompatActivity() {
         settings.allowFileAccess = false
         settings.allowContentAccess = true
         settings.mediaPlaybackRequiresUserGesture = false
-        settings.loadWithOverviewMode = true
+        settings.loadWithOverviewMode = false
         settings.useWideViewPort = true
         settings.setSupportZoom(false)
+        settings.textZoom = 100
+        webView.setInitialScale(0)
         settings.builtInZoomControls = false
         settings.displayZoomControls = false
         settings.cacheMode = WebSettings.LOAD_DEFAULT
