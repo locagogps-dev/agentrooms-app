@@ -23,6 +23,8 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AlertDialog
+import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -221,6 +223,112 @@ class MainActivity : AppCompatActivity() {
         } else {
             webView.restoreState(savedInstanceState)
         }
+
+        checkForUpdate()
+    }
+
+    // In-app update: on open, check version.json on GitHub; if a newer
+    // versionCode exists, offer «تحديث», download the APK and open install.
+    private fun checkForUpdate() {
+        Thread {
+            try {
+                val text = java.net.URL(VERSION_URL).openStream()
+                    .bufferedReader().use { it.readText() }
+                val json = org.json.JSONObject(text)
+                val remoteCode = json.optInt("versionCode", 0)
+                val apkUrl = json.optString("apkUrl")
+                val currentCode = packageManager
+                    .getPackageInfo(packageName, 0).longVersionCode.toInt()
+                if (remoteCode > currentCode && apkUrl.startsWith("https://")) {
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        AlertDialog.Builder(this)
+                            .setTitle("تحديث متوفر")
+                            .setMessage("فما نسخة جديدة من تطبيق AgentRooms. تحب تحدّث توّا؟")
+                            .setPositiveButton("تحديث") { _, _ -> downloadUpdate(apkUrl) }
+                            .setNegativeButton("لاحقا", null)
+                            .show()
+                    }
+                }
+            } catch (_: Exception) {
+                // No internet / no update info: stay silent.
+            }
+        }.start()
+    }
+
+    private fun downloadUpdate(apkUrl: String) {
+        Toast.makeText(this, "ينزّل في التحديث…", Toast.LENGTH_SHORT).show()
+        progress.visibility = View.VISIBLE
+        Thread {
+            try {
+                val dir = java.io.File(cacheDir, "updates").apply { mkdirs() }
+                val apk = java.io.File(dir, "agentrooms-update.apk")
+                val conn = java.net.URL(apkUrl).openConnection() as java.net.HttpURLConnection
+                conn.connectTimeout = 15000
+                conn.readTimeout = 60000
+                val total = conn.contentLengthLong
+                conn.inputStream.use { input ->
+                    apk.outputStream().use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        var done = 0L
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read <= 0) break
+                            output.write(buffer, 0, read)
+                            done += read
+                            if (total > 0) {
+                                val pct = (done * 100 / total).toInt()
+                                runOnUiThread { progress.progress = pct }
+                            }
+                        }
+                    }
+                }
+                runOnUiThread {
+                    progress.visibility = View.GONE
+                    installUpdate(apk)
+                }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    progress.visibility = View.GONE
+                    Toast.makeText(
+                        this, "تعذّر تنزيل التحديث. حاول مجددا.", Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }.start()
+    }
+
+    private fun installUpdate(apk: java.io.File) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+            !packageManager.canRequestPackageInstalls()
+        ) {
+            Toast.makeText(
+                this, "اسمح للتطبيق بتثبيت التحديثات، وبعدها عاود اضغط تحديث.",
+                Toast.LENGTH_LONG
+            ).show()
+            try {
+                startActivity(
+                    Intent(
+                        android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:$packageName")
+                    )
+                )
+            } catch (_: Exception) {
+            }
+            return
+        }
+        try {
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apk)
+            startActivity(
+                Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            )
+        } catch (_: Exception) {
+            Toast.makeText(this, "تعذّر فتح التثبيت.", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun hideSystemBars() {
@@ -264,5 +372,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val HOME_URL = "https://agentrooms.onrender.com/"
+        private const val VERSION_URL =
+            "https://raw.githubusercontent.com/locagogps-dev/agentrooms-app/main/version.json"
     }
 }
